@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+  <meta charset="UTF-8">
+  <title>Canlı Sohbet</title>
+</head>
+<body>
+  <h2>Canlı Sohbet</h2>
+
+  <!-- Kullanıcı giriş ekranı -->
+  <div id="login">
+    <input type="text" id="username" placeholder="Adınız">
+    <select id="roomSize">
+      <option value="2">2 Kişilik</option>
+      <option value="4">4 Kişilik</option>
+    </select>
+    <button id="joinBtn">Odaya Gir</button>
+  </div>
+
+  <!-- Sohbet ekranı -->
+  <div id="chatArea" style="display:none;">
+    <h3 id="roomTitle"></h3>
+    <div><b>Katılımcılar:</b> <span id="users"></span></div>
+    <div id="messages" style="border:1px solid #ccc; height:200px; overflow-y:auto; margin:10px 0;"></div>
+    <input type="text" id="messageInput" placeholder="Mesaj yaz...">
+    <button id="sendBtn">Gönder</button>
+  </div>
+
+  <!-- 🔹 Firebase SDK v8 -->
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-app.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/8.10.1/firebase-database.js"></script>
+
+  <script>
+    // 🔹 Firebase config (kendi config bilgilerini yazmayı unutma!)
+    var firebaseConfig = {
+      apiKey: "API_KEYİN",
+      authDomain: "PROJE.firebaseapp.com",
+      databaseURL: "https://PROJE-default-rtdb.firebaseio.com",
+      projectId: "PROJE",
+      storageBucket: "PROJE.appspot.com",
+      messagingSenderId: "XXXXXXX",
+      appId: "XXXXXXX"
+    };
+
+    // Firebase başlat
+    firebase.initializeApp(firebaseConfig);
+    var db = firebase.database();
+
+    // HTML elemanlarını al
+    const loginDiv = document.getElementById("login");
+    const chatArea = document.getElementById("chatArea");
+    const joinBtn = document.getElementById("joinBtn");
+    const sendBtn = document.getElementById("sendBtn");
+    const usernameInput = document.getElementById("username");
+    const roomSizeSelect = document.getElementById("roomSize");
+    const roomTitle = document.getElementById("roomTitle");
+    const usersSpan = document.getElementById("users");
+    const messagesDiv = document.getElementById("messages");
+    const messageInput = document.getElementById("messageInput");
+
+    let currentRoom = null;
+    let username = null;
+
+    // Odaya girme
+    joinBtn.addEventListener("click", function() {
+      username = usernameInput.value.trim();
+      if (!username) {
+        alert("Lütfen adınızı yazın!");
+        return;
+      }
+
+      const roomSize = roomSizeSelect.value;
+      currentRoom = "oda_" + roomSize;
+
+      // Kullanıcıyı odaya ekle
+      db.ref("rooms/" + currentRoom + "/users/" + username).set(true);
+
+      // Katılımcıları dinle
+      db.ref("rooms/" + currentRoom + "/users").on("value", snap => {
+        const users = Object.keys(snap.val() || {});
+        usersSpan.textContent = users.join(", ");
+      });
+
+      // Mesajları dinle
+      db.ref("rooms/" + currentRoom + "/messages").on("child_added", snap => {
+        const msg = snap.val();
+        const div = document.createElement("div");
+        div.textContent = msg.user + ": " + msg.text;
+        messagesDiv.appendChild(div);
+        messagesDiv.scrollTop = messagesDiv.scrollHeight;
+      });
+
+      roomTitle.textContent = "Oda: " + currentRoom;
+      loginDiv.style.display = "none";
+      chatArea.style.display = "block";
+    });
+
+    // Mesaj gönderme
+    sendBtn.addEventListener("click", function() {
+      const text = messageInput.value.trim();
+      if (text && currentRoom && username) {
+        db.ref("rooms/" + currentRoom + "/messages").push({
+          user: username,
+          text: text
+        });
+        messageInput.value = "";
+      }
+    });
+  </script>
+</body>
+</html>
